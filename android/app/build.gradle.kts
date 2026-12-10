@@ -70,6 +70,12 @@ android {
         unitTests.isIncludeAndroidResources = true
         // Message et trace complets d'un test en échec dans le journal de la CI.
         unitTests.all {
+            // Images Android de Robolectric depuis le miroir Google de Maven Central : Maven Central
+            // répond 429 aux exécuteurs de la CI (mêmes artefacts, sommes de contrôle vérifiées).
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2",
+            )
             it.testLogging {
                 events("failed")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
