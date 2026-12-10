@@ -42,11 +42,11 @@ jobs:
           grep " ${archive}\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
           tar xzf "${archive}" trivy
           ./trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress finances:smoke
-      - name: Taille de l'image (< 200 Mo)
+      - name: Taille de l'image (< 250 Mo : correctifs Debian compris)
         run: |
           size=$(docker image inspect finances:smoke --format '{{.Size}}')
           echo "taille : $((size / 1024 / 1024)) Mo"
-          test "$size" -lt $((200 * 1024 * 1024))
+          test "$size" -lt $((250 * 1024 * 1024))
       - name: Utilisateur non root
         run: test "$(docker run --rm finances:smoke id -u)" = "10001"
       - name: Secrets factices (générés, jamais versionnés)

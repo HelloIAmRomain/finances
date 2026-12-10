@@ -400,6 +400,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
     user: User,
     *,
     nom: Annotated[str, Form()] = "",
+    debut: Annotated[str, Form()] = "",
     suivi: Annotated[str, Form()] = "",
     montant: Annotated[str, Form()] = "",
     charges: Annotated[str, Form()] = "",
@@ -418,6 +419,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
             lease_id,
             LeaseChanges(
                 label=nom or None,
+                start_date=date.fromisoformat(debut) if debut else None,
                 tracking_start=_month_start(suivi) if suivi else None,
                 rent_cents=amount_or_error(montant) if montant.strip() else None,
                 charges_cents=amount_or_error(charges, required=False) if charges.strip() else None,

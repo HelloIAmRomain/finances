@@ -12,10 +12,12 @@ from app.rental.allocations import allocate_manually
 from app.rental.engine import run_rental
 from app.rental.leases import (
     LeaseChanges,
+    LeaseError,
     LeaseTerms,
     add_party,
     create_lease,
     create_property,
+    end_lease,
     update_lease,
 )
 from app.rental.receipts import (
@@ -212,3 +214,55 @@ def test_flat_rate_charges_are_labelled_as_such(engine: Engine) -> None:
     assert b"Forfait de charges" in pdf and b"Provision pour charges" not in pdf
     update_lease(engine, lease_id, LeaseChanges(), actor_user_id=None, now=NOW)
     assert receipt(engine, lease_id, due_id).charges_flat  # champ absent : inchangé
+
+
+def test_mid_month_entry_corrected_after_the_fact(engine: Engine) -> None:
+    """Bail saisi au 1er avec de mauvais montants, corrigé : 640 € + 60 €, effet au 21/09."""
+    _, lease_id = _ready(engine)
+    due_id = _due(engine)
+    update_lease(
+        engine,
+        lease_id,
+        LeaseChanges(rent_cents=64_000, charges_cents=6_000, amounts_from="2026-09"),
+        actor_user_id=None,
+        now=NOW,
+    )
+    update_lease(
+        engine, lease_id, LeaseChanges(start_date=date(2026, 9, 21)), actor_user_id=None, now=NOW
+    )
+    with engine.connect() as connection:
+        dues = {
+            p: (a, c)
+            for p, a, c in connection.execute(
+                select(RentDue.period, RentDue.amount_cents, RentDue.charges_cents)
+            )
+        }
+    assert dues["2026-09"] == (23_333, 2_000) and dues["2026-10"] == (70_000, 6_000)
+    _pay(engine, due_id, 23_333, date(2026, 9, 23))
+    found = receipt(engine, lease_id, due_id)
+    assert (found.rent_cents, found.charges_cents) == (21_333, 2_000)
+    assert (found.period_start, found.period_end) == (date(2026, 9, 21), date(2026, 9, 30))
+    assert "Période du 21/09/2026 au 30/09/2026".encode("cp1252") in render(
+        found, date(2026, 12, 10)
+    )
+    with pytest.raises(LeaseError, match="déjà affecté"):  # le payé ne dépasse jamais le dû
+        update_lease(
+            engine,
+            lease_id,
+            LeaseChanges(start_date=date(2026, 9, 28)),
+            actor_user_id=None,
+            now=NOW,
+        )
+    update_lease(  # retour au 1er : septembre redevient un mois plein
+        engine, lease_id, LeaseChanges(start_date=date(2026, 9, 1)), actor_user_id=None, now=NOW
+    )
+    with engine.connect() as connection:
+        assert connection.scalar(select(RentDue.amount_cents).where(RentDue.id == due_id)) == 70_000
+
+
+def test_exit_month_is_prorated_when_the_lease_ends(engine: Engine) -> None:
+    _, lease_id = _ready(engine)
+    end_lease(engine, lease_id, end_date=date(2026, 10, 15), now=NOW, actor_user_id=None)
+    with engine.connect() as connection:
+        amount = connection.scalar(select(RentDue.amount_cents).where(RentDue.period == "2026-10"))
+    assert amount == 36_290  # 750 € sur 15 jours de 31

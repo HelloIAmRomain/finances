@@ -304,7 +304,8 @@ def test_tracking_defaults_to_bank_history_and_can_be_moved(web: Web) -> None:
     location = _create(web, debut="2025-09-01").split("?")[0]
     lease_id = int(location.rsplit("/", 1)[1])
     page = web.client.get(location).text
-    assert "suivi depuis 07/2026" in page and "2025-09" not in page
+    assert "suivi depuis 07/2026" in page
+    assert "2025-09" not in page.replace('value="2025-09-01"', "")  # date de début du bail
     csrf = _csrf(page)
     response = web.client.post(
         f"/loyers/{lease_id}/modifier",
