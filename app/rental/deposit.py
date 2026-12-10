@@ -32,7 +32,7 @@ from app.models import (
     RentDue,
 )
 from app.models.alerts import AlertStatus, Severity
-from app.models.rental import DepositEventKind, LeaseKind
+from app.models.rental import AllocationStatus, DepositEventKind, LeaseKind
 from app.months import add_months
 from app.timeutil import format_date_fr, paris_date
 
@@ -200,7 +200,10 @@ def _rent_period(engine: Engine, transaction_id: int) -> str | None:
         period = connection.scalar(
             select(RentDue.period)
             .join(RentAllocation, RentAllocation.due_id == RentDue.id)
-            .where(RentAllocation.transaction_id == transaction_id)
+            .where(
+                RentAllocation.transaction_id == transaction_id,
+                RentAllocation.status != AllocationStatus.REJECTED,  # dissociée : libre
+            )
         )
         if period is None and connection.scalar(
             select(Overpayment.id).where(Overpayment.transaction_id == transaction_id)
@@ -382,7 +385,11 @@ def candidates(engine: Engine, lease_id: int, *, credit: bool, today: date) -> l
                 LedgerTransaction.account_id.in_(visible_accounts()),
                 is_effective(),
                 LedgerTransaction.booking_date >= today - CANDIDATES_LOOKBACK,
-                LedgerTransaction.id.not_in(select(RentAllocation.transaction_id)),
+                LedgerTransaction.id.not_in(
+                    select(RentAllocation.transaction_id).where(
+                        RentAllocation.status != AllocationStatus.REJECTED
+                    )
+                ),
                 LedgerTransaction.id.not_in(select(Overpayment.transaction_id)),
                 LedgerTransaction.id.not_in(
                     select(DepositEvent.transaction_id).where(
