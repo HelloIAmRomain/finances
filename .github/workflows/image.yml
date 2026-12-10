@@ -28,6 +28,8 @@ jobs:
           tags: finances:smoke
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
+          # Étape finale jamais reprise du cache : les correctifs Debian (apt-get upgrade) sont réappliqués.
+          no-cache-filters: runtime
       - name: Vulnérabilités de l'image (Trivy, hautes et critiques corrigibles)
         env:
           # renovate: datasource=github-releases depName=aquasecurity/trivy
@@ -149,5 +151,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=multi
           cache-to: type=gha,mode=max,scope=multi
+          # Étape finale jamais reprise du cache : les correctifs Debian (apt-get upgrade) sont réappliqués.
+          no-cache-filters: runtime
       - name: Vérifier la présence de linux/arm64
         run: docker buildx imagetools inspect "${IMAGE}:sha-${GITHUB_SHA::7}" | tee manifest.txt && grep -q "linux/arm64" manifest.txt
