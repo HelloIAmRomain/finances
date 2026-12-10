@@ -400,6 +400,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
     user: User,
     *,
     nom: Annotated[str, Form()] = "",
+    debut: Annotated[str, Form()] = "",
     suivi: Annotated[str, Form()] = "",
     montant: Annotated[str, Form()] = "",
     charges: Annotated[str, Form()] = "",
@@ -407,6 +408,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
     jour_echeance: Annotated[int | None, Form()] = None,
     jour_alerte: Annotated[int | None, Form()] = None,
     jour_impaye: Annotated[int | None, Form()] = None,
+    type_charges: Annotated[str, Form()] = "",
 ) -> Response:
     try:
         new_amounts = bool(montant.strip() or charges.strip())
@@ -417,6 +419,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
             lease_id,
             LeaseChanges(
                 label=nom or None,
+                start_date=date.fromisoformat(debut) if debut else None,
                 tracking_start=_month_start(suivi) if suivi else None,
                 rent_cents=amount_or_error(montant) if montant.strip() else None,
                 charges_cents=amount_or_error(charges, required=False) if charges.strip() else None,
@@ -424,6 +427,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
                 due_day=jour_echeance,
                 alert_day=jour_alerte,
                 unpaid_day=jour_impaye,
+                charges_flat=(type_charges == "forfait") if type_charges else None,
             ),
             actor_user_id=user.id,
             now=now_of(request),

@@ -74,3 +74,16 @@ def test_too_long_details_are_refused(web: Web) -> None:
         f"/biens/{property_id}/quittances", data={"csrf": csrf, "bailleur": "x" * 401}
     ).text
     assert "Texte trop long" in page
+
+
+def test_charges_type_is_set_on_the_lease(web: Web) -> None:
+    lease_id, _, _ = _paid_lease(web)
+    page = web.client.get(f"/loyers/{lease_id}").text
+    assert 'value="provision" selected' in page
+    web.client.post(
+        f"/loyers/{lease_id}/modifier",
+        data={"csrf": _csrf(page), "type_charges": "forfait"},
+    )
+    assert 'value="forfait" selected' in web.client.get(f"/loyers/{lease_id}").text
+    with web.engine.connect() as connection:
+        assert connection.scalar(select(Lease.charges_flat).where(Lease.id == lease_id))

@@ -12,6 +12,12 @@ Complète la section 5 de `cahier-des-charges.md` (le schéma n'est pas conserv�
 | `IMPAYE` | Toujours un reste dû au jour d'impayé (le 10) |
 | `PAYE` | Montant affecté confirmé = montant dû (l'affectation est plafonnée ; état final sauf rejet) |
 
+## Montant dû
+
+Loyer et charges du bail ; le mois d'entrée et le mois de sortie, s'ils sont partiels, sont dus au
+prorata des jours occupés sur les jours du mois civil, arrondi au centime (700 € du 21 au 30
+septembre : 233,33 €). La quittance de ce mois porte sur la période occupée.
+
 ## Transitions
 
 | De | Vers | Condition |

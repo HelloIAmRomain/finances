@@ -108,6 +108,7 @@ class LeaseView:
     parties: list[PartyRow] = field(default_factory=list)
     incidents: list[tuple[date, str, str]] = field(default_factory=list)
     account_id: int = 0  # compte d'encaissement (L-10)
+    charges_flat: bool = False  # forfait de charges plutôt que provision
 
     @property
     def current(self) -> DueRow | None:
@@ -207,6 +208,7 @@ def lease_views(engine: Engine, today: date, lease_id: int | None = None) -> lis
             alert_day=lease.alert_day,
             unpaid_day=lease.unpaid_day,
             account_id=lease.account_id,
+            charges_flat=lease.charges_flat,
         )
         for due in dues_of[lease.id]:
             rows = allocations.get(due.id, [])

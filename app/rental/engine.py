@@ -58,6 +58,7 @@ from app.models.rental import (
 from app.months import month_of, month_start, next_month
 from app.rental.expenses import apply_rules as apply_expense_rules
 from app.rental.leases import normalize_label, party_patterns
+from app.rental.prorata import due_amounts
 from app.rental.status import DueStatus, DueTerms, RentState, compute_status
 from app.timeutil import paris_date
 
@@ -119,14 +120,17 @@ def _generate_dues(connection: Connection, lease: Any, today: date) -> int:
     created, period = 0, month_of(first_tracked_day(lease))
     while period <= last:
         due_date = month_start(period).replace(day=lease.due_day)
+        amount, charges = due_amounts(
+            lease.rent_cents, lease.charges_cents, period, lease.start_date, lease.end_date
+        )
         result = connection.execute(
             sqlite_insert(RentDue)
             .values(
                 lease_id=lease.id,
                 period=period,
                 due_date=due_date,
-                amount_cents=lease.rent_cents + lease.charges_cents,
-                charges_cents=lease.charges_cents,
+                amount_cents=amount,
+                charges_cents=charges,
             )
             .on_conflict_do_nothing(index_elements=["lease_id", "period"])
         )

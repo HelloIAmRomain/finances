@@ -8,7 +8,6 @@
 - Données imprimées : bailleur(s) et adresse du logement (fiche du bien), locataire(s) du bail.
 """
 
-from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -20,6 +19,7 @@ from app.models import Lease, LedgerTransaction, Party, Property, RentAllocation
 from app.models.rental import AllocationStatus, LeaseKind, PartyRole
 from app.money import Cents, format_eur
 from app.pdf import Document
+from app.rental.prorata import occupied
 from app.timeutil import format_date_fr
 
 MAX_TEXT = 400
@@ -42,6 +42,13 @@ class Receipt:
     charges_cents: int
     paid_on: date
     furnished: bool = True
+    charges_flat: bool = False
+    lease_start: date = date.min  # entrée ou sortie en cours de mois : période au prorata
+    lease_end: date | None = None
+
+    @property
+    def charges_label(self) -> str:
+        return "Forfait de charges" if self.charges_flat else "Provision pour charges"
 
     @property
     def total_cents(self) -> int:
@@ -49,13 +56,11 @@ class Receipt:
 
     @property
     def period_start(self) -> date:
-        year, month = (int(part) for part in self.period.split("-"))
-        return date(year, month, 1)
+        return occupied(self.period, self.lease_start, self.lease_end)[0]
 
     @property
     def period_end(self) -> date:
-        start = self.period_start
-        return start.replace(day=monthrange(start.year, start.month)[1])
+        return occupied(self.period, self.lease_start, self.lease_end)[1]
 
     @property
     def filename(self) -> str:
@@ -103,6 +108,9 @@ def receipt(engine: Engine, lease_id: int, due_id: int) -> Receipt:
                 RentDue.charges_cents,
                 Lease.kind,
                 Lease.property_id,
+                Lease.charges_flat,
+                Lease.start_date,
+                Lease.end_date,
             )
             .join(Lease, Lease.id == RentDue.lease_id)
             .where(RentDue.id == due_id, RentDue.lease_id == lease_id)
@@ -158,6 +166,9 @@ def receipt(engine: Engine, lease_id: int, due_id: int) -> Receipt:
         charges_cents=charges,
         paid_on=last,
         furnished=prop.furnished,
+        charges_flat=due.charges_flat,
+        lease_start=due.start_date,
+        lease_end=due.end_date,
     )
 
 
@@ -242,7 +253,7 @@ def render(found: Receipt, issued_on: date) -> bytes:
     doc.paragraph("Détail du règlement", bold=True)
     doc.rule()
     doc.row("Loyer hors charges", _eur(found.rent_cents))
-    doc.row("Provision pour charges", _eur(found.charges_cents))
+    doc.row(found.charges_label, _eur(found.charges_cents))
     doc.rule()
     doc.row("Total reçu", _eur(found.total_cents), bold=True)
     doc.space(14)

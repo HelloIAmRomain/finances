@@ -30,6 +30,7 @@ from app.models import (
 )
 from app.models.rental import AllocationMethod, AllocationStatus, LeaseKind, PartyRole
 from app.months import month_of, month_start, next_month
+from app.rental.prorata import due_amounts
 
 FULL_SHARE_BP = 10000
 FULL_PERCENT = 100
@@ -159,12 +160,19 @@ def end_lease(
     engine: Engine, lease_id: int, *, end_date: date, now: datetime, actor_user_id: int | None
 ) -> None:
     with write_transaction(engine) as connection:
-        start = connection.scalar(select(Lease.start_date).where(Lease.id == lease_id))
-        if start is None:
+        lease = connection.execute(select(Lease).where(Lease.id == lease_id)).first()
+        if lease is None:
             raise LeaseNotFoundError
-        if end_date < start:
+        if end_date < lease.start_date:
             raise LeaseError("La date de fin précède la date de début.")
         connection.execute(update(Lease).where(Lease.id == lease_id).values(end_date=end_date))
+        last = month_of(end_date)
+        terms = LeaseTerms(
+            kind=lease.kind, label=lease.label, account_id=lease.account_id,
+            start_date=lease.start_date, rent_cents=lease.rent_cents,
+            charges_cents=lease.charges_cents, end_date=end_date,
+        )  # fmt: skip
+        _reprice_dues(connection, terms, lease_id, last, until=last)  # mois de sortie au prorata
         audit(
             connection,
             "lease.ended",
@@ -180,6 +188,7 @@ class LeaseChanges:
     """Modifications d'un bail ; un champ laissé à None ne change pas."""
 
     label: str | None = None
+    start_date: date | None = None  # prise d'effet : le premier mois est dû au prorata
     tracking_start: date | None = None
     rent_cents: int | None = None
     charges_cents: int | None = None
@@ -187,6 +196,7 @@ class LeaseChanges:
     due_day: int | None = None
     alert_day: int | None = None
     unpaid_day: int | None = None
+    charges_flat: bool | None = None  # forfait de charges plutôt que provision
 
 
 def update_lease(
@@ -216,7 +226,7 @@ def update_lease(
             kind=lease.kind,
             label=pick(changes.label and changes.label.strip(), lease.label),
             account_id=lease.account_id,
-            start_date=lease.start_date,
+            start_date=pick(changes.start_date, lease.start_date),
             rent_cents=pick(changes.rent_cents, lease.rent_cents),
             property_id=lease.property_id,
             charges_cents=pick(changes.charges_cents, lease.charges_cents),
@@ -234,19 +244,27 @@ def update_lease(
             "alert_day": merged.alert_day,
             "unpaid_day": merged.unpaid_day,
             "tracking_start": merged.tracking_start,
+            "start_date": merged.start_date,
+            "charges_flat": pick(changes.charges_flat, lease.charges_flat),
         }
         merged.check()
-        removed = _drop_untracked_dues(connection, lease, changes.tracking_start)
+        moved = changes.start_date is not None and changes.start_date != lease.start_date
+        removed = _drop_untracked_dues(
+            connection,
+            lease.id,
+            max(merged.start_date, merged.tracking_start or merged.start_date)
+            if changes.tracking_start is not None or moved
+            else None,
+        )
         if changes.amounts_from is not None and (
             changes.rent_cents is not None or changes.charges_cents is not None
         ):
-            _reprice_dues(
-                connection,
-                lease_id,
-                changes.amounts_from,
-                merged.rent_cents + merged.charges_cents,
-                merged.charges_cents,
-            )
+            _reprice_dues(connection, merged, lease_id, changes.amounts_from)
+        if moved:
+            # shortcut: le mois d'entrée prend les montants actuels du bail, juste tant que la
+            # date d'effet est corrigée avant toute révision de loyer (cas d'une saisie initiale).
+            old, new = sorted((lease.start_date, merged.start_date))
+            _reprice_dues(connection, merged, lease_id, month_of(old), until=month_of(new))
         connection.execute(update(Lease).where(Lease.id == lease_id).values(**values))
         audit(
             connection,
@@ -277,12 +295,14 @@ def _confirmed(connection: Connection, due_id: int) -> int:
     )
 
 
-def _drop_untracked_dues(connection: Connection, lease: Any, tracking: date | None) -> list[int]:
-    if tracking is None:
+def _drop_untracked_dues(
+    connection: Connection, lease_id: int, first_day: date | None
+) -> list[int]:
+    if first_day is None:
         return []
-    first = month_of(max(lease.start_date, tracking))
+    first = month_of(first_day)
     dues = connection.scalars(
-        select(RentDue.id).where(RentDue.lease_id == lease.id, RentDue.period < first)
+        select(RentDue.id).where(RentDue.lease_id == lease_id, RentDue.period < first)
     ).all()
     # Les affectations automatiques disparaissent avec leurs échéances (le moteur les refera) ;
     # une affectation manuelle est une décision de l'administrateur : on ne la perd jamais.
@@ -304,13 +324,22 @@ def _drop_untracked_dues(connection: Connection, lease: Any, tracking: date | No
 
 
 def _reprice_dues(
-    connection: Connection, lease_id: int, from_month: str, amount: int, charges: int
+    connection: Connection,
+    terms: LeaseTerms,
+    lease_id: int,
+    from_month: str,
+    *,
+    until: str = "9999-12",
 ) -> None:
+    """Montants des échéances de `from_month` à `until`, mois d'entrée et de sortie au prorata."""
     for due_id, period in connection.execute(
         select(RentDue.id, RentDue.period).where(
-            RentDue.lease_id == lease_id, RentDue.period >= from_month
+            RentDue.lease_id == lease_id, RentDue.period.between(from_month, until)
         )
     ).all():
+        amount, charges = due_amounts(
+            terms.rent_cents, terms.charges_cents, period, terms.start_date, terms.end_date
+        )
         if _confirmed(connection, due_id) > amount:
             raise LeaseError(
                 f"Le nouveau montant est inférieur à ce qui est déjà affecté à {period} : "
