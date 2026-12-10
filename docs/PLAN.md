@@ -663,6 +663,8 @@ avec son opération bancaire s'il y en a une ; une opération rattachée au dép
 une opération déjà affectée au loyer est refusée avec la marche à suivre). Plafond légal signalé, date limite de
 restitution dans le calendrier des échéances et l'export ICS, rappel 7 jours avant, alerte de retard (pénalité
 légale de retard non calculée, par choix) ; alertes résolues d'elles-mêmes une fois le dépôt soldé.
+Correctif : une opération dissociée du loyer redevient libre pour le dépôt (elle restait refusée et absente des
+opérations proposées).
 
 ## 4. Ordre d'exécution et dépendances
 

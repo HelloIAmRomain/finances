@@ -9,6 +9,7 @@ from sqlalchemy import Engine, insert, select
 from app.models import Alert, AuditLog, LedgerTransaction, Overpayment, RentAllocation
 from app.models.alerts import AlertStatus
 from app.models.rental import DepositEventKind, LeaseKind, OverpaymentDecision, PartyRole
+from app.rental.allocations import dissociate
 from app.rental.deposit import (
     DepositError,
     candidates,
@@ -185,6 +186,22 @@ def test_rent_allocated_operation_is_refused_and_deposit_is_not_matched_as_rent(
     spare = _tx(engine, 1_000, date(2026, 9, 10))
     assert spare in [c.id for c in candidates(engine, lease_id, credit=True, today=TODAY)]
     assert spare not in [c.id for c in candidates(engine, lease_id, credit=False, today=TODAY)]
+
+
+def test_dissociated_rent_operation_can_become_the_deposit(engine: Engine) -> None:
+    """Bug : un dépôt rapproché par erreur d'un loyer restait bloqué une fois dissocié."""
+    lease_id = _lease(engine)
+    deposit = _tx(engine, 75_000, date(2026, 9, 2))
+    run_rental(engine, now=NOW)
+    with engine.connect() as connection:
+        allocation_id = connection.scalar(
+            select(RentAllocation.id).where(RentAllocation.transaction_id == deposit)
+        )
+    assert allocation_id is not None
+    dissociate(engine, allocation_id, note=None, actor_user_id=None, now=NOW)
+    assert deposit in [c.id for c in candidates(engine, lease_id, credit=True, today=TODAY)]
+    _record(engine, lease_id, DepositEventKind.RECEIVED, transaction_id=deposit)
+    assert deposit_state(engine, lease_id).received_cents == 75_000
 
 
 def test_delete_event_frees_the_operation(engine: Engine) -> None:
