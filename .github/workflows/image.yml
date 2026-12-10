@@ -42,7 +42,7 @@ jobs:
           grep " ${archive}\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
           tar xzf "${archive}" trivy
           ./trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress finances:smoke
-      - name: Taille de l'image (< 250 Mo : correctifs Debian compris)
+      - name: Taille de l'image (< 250 Mo, correctifs Debian compris)
         run: |
           size=$(docker image inspect finances:smoke --format '{{.Size}}')
           echo "taille : $((size / 1024 / 1024)) Mo"
