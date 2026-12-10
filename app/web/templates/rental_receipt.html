@@ -12,7 +12,7 @@
   <table>
     <tbody>
       <tr><td>Loyer hors charges</td><td class="montant">{{ r.rent_cents | eur }}</td></tr>
-      <tr><td>Provision pour charges</td><td class="montant">{{ r.charges_cents | eur }}</td></tr>
+      <tr><td>{{ r.charges_label }}</td><td class="montant">{{ r.charges_cents | eur }}</td></tr>
       <tr><td><strong>Total reçu</strong></td><td class="montant"><strong>{{ r.total_cents | eur }}</strong></td></tr>
     </tbody>
   </table>

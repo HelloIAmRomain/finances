@@ -106,6 +106,7 @@ def test_receipt_after_full_payment_distinguishes_rent_and_charges(engine: Engin
         "3 avenue Fictive, 69000 Lyon",
         "Logement loué \\(location meublée\\)",
         "Loyer hors charges",
+        "Provision pour charges",
         "700,00\xa0€",
         "50,00\xa0€",
         "750,00\xa0€",
@@ -199,3 +200,15 @@ def test_charges_follow_lease_changes_and_loans_are_refused(engine: Engine) -> N
         receipt(engine, loan, loan_due)
     with pytest.raises(ReceiptError, match="introuvable"):
         receipt(engine, lease_id, 999_999)
+
+
+def test_flat_rate_charges_are_labelled_as_such(engine: Engine) -> None:
+    _, lease_id = _ready(engine)
+    due_id = _due(engine)
+    _pay(engine, due_id, 75_000, date(2026, 9, 2))
+    update_lease(engine, lease_id, LeaseChanges(charges_flat=True), actor_user_id=None, now=NOW)
+    found = receipt(engine, lease_id, due_id)
+    pdf = render(found, date(2026, 10, 7))
+    assert b"Forfait de charges" in pdf and b"Provision pour charges" not in pdf
+    update_lease(engine, lease_id, LeaseChanges(), actor_user_id=None, now=NOW)
+    assert receipt(engine, lease_id, due_id).charges_flat  # champ absent : inchangé

@@ -187,6 +187,7 @@ class LeaseChanges:
     due_day: int | None = None
     alert_day: int | None = None
     unpaid_day: int | None = None
+    charges_flat: bool | None = None  # forfait de charges plutôt que provision
 
 
 def update_lease(
@@ -234,6 +235,7 @@ def update_lease(
             "alert_day": merged.alert_day,
             "unpaid_day": merged.unpaid_day,
             "tracking_start": merged.tracking_start,
+            "charges_flat": pick(changes.charges_flat, lease.charges_flat),
         }
         merged.check()
         removed = _drop_untracked_dues(connection, lease, changes.tracking_start)

@@ -651,6 +651,8 @@ le tableau de bord.
 chaque mois entièrement payé (lien « Quittance » de la fiche du bail), aperçu puis PDF téléchargé ; ce qui manque
 (bailleur, adresse du logement, locataire) est dit avec le lien pour le compléter. Rien n'est envoyé (inv. 6) ;
 établissement journalisé sans donnée personnelle.
+- Charges au forfait ou en provision, choisies sur le bail (« Modifier le bail », migration 0024) : la quittance
+  imprime « Forfait de charges » ou « Provision pour charges » comme le bail.
 
 **[x] F-11 — Dépôt de garantie** (LEG-04) : `app/rental/deposit.py`, table `deposit_event` et remise des clés / état
 des lieux de sortie sur le bail (migration 0022). Encaissement, retenues (motif obligatoire) et restitution, chacun

@@ -124,6 +124,8 @@ class Lease(Base):
     end_date: Mapped[date | None] = mapped_column(Date)
     rent_cents: Mapped[int] = mapped_column(Integer)  # loyer hors charges, ou mensualité
     charges_cents: Mapped[int] = mapped_column(Integer, default=0)
+    # Charges au forfait (fixes, sans régularisation) ou en provision : libellé des quittances.
+    charges_flat: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     due_day: Mapped[int] = mapped_column(Integer, default=1)
     alert_day: Mapped[int] = mapped_column(Integer, default=5)  # Q16
     unpaid_day: Mapped[int] = mapped_column(Integer, default=10)  # Q16

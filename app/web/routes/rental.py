@@ -407,6 +407,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
     jour_echeance: Annotated[int | None, Form()] = None,
     jour_alerte: Annotated[int | None, Form()] = None,
     jour_impaye: Annotated[int | None, Form()] = None,
+    type_charges: Annotated[str, Form()] = "",
 ) -> Response:
     try:
         new_amounts = bool(montant.strip() or charges.strip())
@@ -424,6 +425,7 @@ def modify(  # noqa: PLR0913 (formulaire de modification d'un bail)
                 due_day=jour_echeance,
                 alert_day=jour_alerte,
                 unpaid_day=jour_impaye,
+                charges_flat=(type_charges == "forfait") if type_charges else None,
             ),
             actor_user_id=user.id,
             now=now_of(request),

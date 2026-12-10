@@ -193,6 +193,11 @@
     <p class="discret">Les banques ne donnent que 90 jours d'historique : les mois antérieurs au suivi ne sont pas vérifiés et ne créent pas d'échéance. Déplacer le suivi plus tard retire ces échéances et relance le rapprochement.</p>
     <label>Nouveau loyer hors charges <input name="montant" inputmode="decimal" placeholder="{{ lease.rent_cents | saisie }}"></label>
     <label>Nouvelles charges <input name="charges" inputmode="decimal" placeholder="{{ lease.charges_cents | saisie }}"></label>
+    <label>Type de charges <select name="type_charges">
+      <option value="provision"{% if not lease.charges_flat %} selected{% endif %}>Provision (régularisée chaque année sur les dépenses réelles)</option>
+      <option value="forfait"{% if lease.charges_flat %} selected{% endif %}>Forfait (montant fixe, sans régularisation)</option>
+    </select></label>
+    <p class="discret">Reprenez ce que dit le bail : le libellé des charges sur les quittances en dépend.</p>
     <label>Nouveau montant applicable à partir du mois <input name="a_partir_de" type="month"></label>
     <label>Jour d'échéance <input name="jour_echeance" type="number" min="1" max="28" value="{{ lease.due_day }}"></label>
     <label>Alerte « rien reçu » le <input name="jour_alerte" type="number" min="1" max="28" value="{{ lease.alert_day }}"></label>

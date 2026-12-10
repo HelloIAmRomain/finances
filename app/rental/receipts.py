@@ -42,6 +42,11 @@ class Receipt:
     charges_cents: int
     paid_on: date
     furnished: bool = True
+    charges_flat: bool = False
+
+    @property
+    def charges_label(self) -> str:
+        return "Forfait de charges" if self.charges_flat else "Provision pour charges"
 
     @property
     def total_cents(self) -> int:
@@ -103,6 +108,7 @@ def receipt(engine: Engine, lease_id: int, due_id: int) -> Receipt:
                 RentDue.charges_cents,
                 Lease.kind,
                 Lease.property_id,
+                Lease.charges_flat,
             )
             .join(Lease, Lease.id == RentDue.lease_id)
             .where(RentDue.id == due_id, RentDue.lease_id == lease_id)
@@ -158,6 +164,7 @@ def receipt(engine: Engine, lease_id: int, due_id: int) -> Receipt:
         charges_cents=charges,
         paid_on=last,
         furnished=prop.furnished,
+        charges_flat=due.charges_flat,
     )
 
 
@@ -242,7 +249,7 @@ def render(found: Receipt, issued_on: date) -> bytes:
     doc.paragraph("Détail du règlement", bold=True)
     doc.rule()
     doc.row("Loyer hors charges", _eur(found.rent_cents))
-    doc.row("Provision pour charges", _eur(found.charges_cents))
+    doc.row(found.charges_label, _eur(found.charges_cents))
     doc.rule()
     doc.row("Total reçu", _eur(found.total_cents), bold=True)
     doc.space(14)
