@@ -33,7 +33,7 @@ jobs:
       - name: Vulnérabilités de l'image (Trivy, hautes et critiques corrigibles)
         env:
           # renovate: datasource=github-releases depName=aquasecurity/trivy
-          TRIVY_VERSION: "0.75.0"
+          TRIVY_VERSION: "0.77.0"
         run: |
           base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
           archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
